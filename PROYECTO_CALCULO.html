@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proyecto Cálculo | 4536 m³</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0f111a;
+            --card-bg: #1a1d27;
+            --text-main: #a9b1d6;
+            --text-title: #c0caf5;
+            --accent: #7dcfff; 
+            --accent-glow: rgba(125, 207, 255, 0.4);
+            --border-radius: 12px;
+        }
+
+        /* SCROLLBAR RICEADA */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-color); }
+        ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #fff; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 60px;
+            animation: fadeInDown 1s ease-out;
+        }
+
+        h1 {
+            font-size: clamp(2.5rem, 5vw, 4rem); /* Responsive text brutal */
+            color: var(--text-title);
+            margin-bottom: 10px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: -2px;
+            line-height: 1.1;
+        }
+
+        h1 span {
+            color: var(--accent);
+            text-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .subtitle {
+            font-family: 'Fira Code', monospace;
+            color: var(--accent);
+            opacity: 0.8;
+            font-size: clamp(0.9rem, 3vw, 1.1rem);
+        }
+
+        /* TARJETAS CON EFECTO DE APARICIÓN AL SCROLLEAR */
+        .card {
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 30px;
+            margin-bottom: 40px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-left: 4px solid var(--accent);
+            transition: transform 0.3s ease, box-shadow 0.3s ease, border-left 0.3s ease;
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        .card.visible {
+            opacity: 1;
+            transform: translateY(0);
+            transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.7);
+            border-left: 4px solid #fff;
+        }
+
+        h2 {
+            color: var(--text-title);
+            margin-top: 0;
+            font-size: 2rem;
+            border-bottom: 2px solid rgba(125, 207, 255, 0.1);
+            padding-bottom: 10px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            align-items: center;
+        }
+
+        .formula-box {
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Fira Code', monospace;
+            margin: 20px 0;
+            border: 1px dashed rgba(125, 207, 255, 0.3);
+            overflow-x: auto; /* Pa que no se rompan las mates en cel */
+        }
+
+        .plot-container {
+            width: 100%;
+            height: 400px;
+            background: radial-gradient(circle at center, rgba(125, 207, 255, 0.05) 0%, transparent 70%);
+            border-radius: var(--border-radius);
+            cursor: grab;
+        }
+        
+        .plot-container:active { cursor: grabbing; }
+
+        /* TABLA MAMALONA RESPONSIVE */
+        .table-wrapper {
+            overflow-x: auto;
+            margin-top: 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.95rem;
+            min-width: 600px; /* Asegura que no se aplaste en móvil */
+        }
+
+        th, td {
+            padding: 15px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        th {
+            background-color: rgba(0,0,0,0.3);
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+
+        tr:hover td {
+            background-color: rgba(125, 207, 255, 0.05);
+            color: #fff;
+        }
+
+        .winner { color: #9ece6a; font-weight: bold; }
+        .loser { color: #f7768e; }
+
+        /* TERMINAL WINDOW AESTHETIC */
+        .terminal-window {
+            background-color: #0b0d14;
+            border-radius: 10px;
+            border: 1px solid #333;
+            overflow: hidden;
+            margin-top: 20px;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .terminal-header {
+            background-color: #1a1b26;
+            padding: 10px 15px;
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid #333;
+        }
+
+        .term-btn { width: 12px; height: 12px; border-radius: 50%; }
+        .term-close { background-color: #ff5f56; }
+        .term-min { background-color: #ffbd2e; }
+        .term-max { background-color: #27c93f; }
+
+        .terminal-body {
+            padding: 20px;
+            color: #a9b1d6;
+            font-size: 0.95rem;
+        }
+
+        .prompt::before {
+            content: "rcrico@unimagdalena:~$ ";
+            color: #9ece6a;
+        }
+        
+        .output { color: var(--accent); margin-top: 10px; }
+
+        footer {
+            text-align: center;
+            margin-top: 60px;
+            padding-bottom: 40px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            font-family: 'Fira Code', monospace;
+            opacity: 0.6;
+            font-size: 0.9rem;
+            padding-top: 20px;
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 768px) {
+            .grid-2 { grid-template-columns: 1fr; }
+            .card { padding: 20px; }
+            .plot-container { height: 300px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>El Reto de los <br><span>4536 m³</span></h1>
+            <div class="subtitle">Modelado de Sólidos de Revolución || Cálculo Integral</div>
+        </header>
+
+        <section class="card">
+            <h2>El Problema</h2>
+            <p>Se nos encomendó almacenar la cantidad de <b>4536 m³</b> de líquido. Este número sale de la productoria de los últimos dígitos de nuestros códigos estudiantiles: <code>NUM = (3+1)x(2+1)x(5+1)x(8+1)x(6+1) = 4536</code>.</p>
+            
+            <div class="formula-box" style="border-color: #ff5f56;">
+                <p style="margin: 0; color: #ff5f56; font-weight: bold;">[ERROR DE SIMULACIÓN]: Restricciones Originales Imposibles</p>
+                <p style="margin: 5px 0 0 0;">El proyecto original exigía <b>h &le; 2m</b> y <b>R &le; 1m</b>. Al modelar el volumen máximo posible bajo estas reglas (un cilindro), obtuvimos <code>V = &pi;(1)²(2) = 6.28 m³</code>.</p>
+            </div>
+
+            <p>Almacenar 4536 m³ en tanques de 6.28 m³ nos obligaría a construir 722 tanques. Como eso es muy complicado, aplicamos un análisis de proporcionalidad y ajustamos las restricciones a <b>h &le; 22m</b> y <b>R &le; 15m</b>.</p>
+            
+            <p>Con las reglas claras, evaluamos cuatro geometrías mediante integrales definidas y sólidos de revolución para encontrar el equilibrio perfecto entre eficiencia matemática y viabilidad de construcción en el mundo real.</p>
+        </section>
+
+        <section class="card">
+            <h2>La Esfera</h2>
+            <div class="grid-2">
+                <div class="info">
+                    <p>Generada al rotar un semicírculo. Matemáticamente, es invencible: ofrece el mayor volumen con el menor material posible.</p>
+                    <div class="formula-box">
+                        $$ V = \frac{4}{3}\pi R^3 = 4536 \text{ m}^3 $$
+                        $$ A = 4\pi R^2 = 1325.15 \text{ m}^2 $$
+                    </div>
+                    <div class="formula-box">$$ f(x) = \sqrt{105.4524 - x^2} $$</div>
+                </div>
+                <div id="esfera-plot" class="plot-container"></div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>El Cilindro</h2>
+            <div class="grid-2">
+                <div class="info">
+                    <p>Generado rotando un rectángulo. Aunque gasta un poco más de lámina, es el rey de la industria porque soldarlo y limpiarlo no es muy complejo.</p>
+                    <div class="formula-box">
+                        $$ V = \pi R^2 h = 4536 \text{ m}^3 $$
+                        $$ A = 2\pi R h + 2\pi R^2 = 1532.20 \text{ m}^2 $$
+                    </div>
+                    <div class="formula-box">$$ f(x) = 8.1012 $$</div>
+                </div>
+                <div id="cilindro-plot" class="plot-container"></div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>El Paraboloide</h2>
+            <div class="grid-2">
+                <div class="info">
+                    <p>Generado por una parábola sobre su eje. Distribuye la presión del agua hermosamente hacia el fondo, pero gasta demasiado material en los bordes superiores.</p>
+                    <div class="formula-box">
+                        $$ V = \frac{\pi R^2 h}{2} = 4536 \text{ m}^3 $$
+                        $$ A \approx 2144.29 \text{ m}^2 $$
+                    </div>
+                    <div class="formula-box">$$ x = \sqrt{\frac{R^2}{h} y} $$</div>
+                </div>
+                <div id="paraboloide-plot" class="plot-container"></div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>El Elipsoide</h2>
+            <div class="grid-2">
+                <div class="info">
+                    <p>Un compromiso entre la esfera y el cilindro. Excelente para resistir líquidos corrosivos minimizando el área expuesta.</p>
+                    <div class="formula-box">
+                        $$ V = \frac{4}{3}\pi a b^2 = 4536 \text{ m}^3 $$
+                        $$ A \approx 1394.09 \text{ m}^2 $$
+                    </div>
+                    <div class="formula-box">$$ y = b \sqrt{1 - \frac{x^2}{a^2}} $$</div>
+                </div>
+                <div id="elipsoide-plot" class="plot-container"></div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Ingeniería vs. Dinero</h2>
+            <p>La eficiencia geométrica no lo es todo. Al calcular los costos de material y factores de complejidad de manufactura, las matemáticas chocan con la realidad.</p>
+            
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Geometría</th>
+                            <th>Área Requerida (m²)</th>
+                            <th>Eficiencia V/A</th>
+                            <th>Complejidad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="winner">Esfera</td>
+                            <td class="winner">1325.15</td>
+                            <td class="winner">3.42</td>
+                            <td class="loser">Difícil (x2.0)</td>
+                        </tr>
+                        <tr>
+                            <td>Elipsoide</td>
+                            <td>1394.09</td>
+                            <td>3.25</td>
+                            <td>Media (x1.3)</td>
+                        </tr>
+                        <tr>
+                            <td class="winner">Cilindro</td>
+                            <td>1532.20</td>
+                            <td>2.96</td>
+                            <td class="winner">Fácil (x1.0)</td>
+                        </tr>
+                        <tr>
+                            <td>Paraboloide</td>
+                            <td class="loser">2144.29</td>
+                            <td class="loser">2.11</td>
+                            <td class="loser">Alta (x1.5)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="terminal-window">
+                <div class="terminal-header">
+                    <div class="term-btn term-close"></div>
+                    <div class="term-btn term-min"></div>
+                    <div class="term-btn term-max"></div>
+                </div>
+                <div class="terminal-body">
+                    <div class="prompt">./ejecutar_veredicto.sh --analisis-total</div>
+                    <div class="output">
+                        > Analizando variables geométricas y económicas...<br>
+                        > [INFO]: La ESFERA gana en matemáticas (menor material por m³).<br>
+                        > [WARN]: Complejidad de soldadura esférica. Costos de mano de obra se disparan.<br>
+                        > <b style="color: #9ece6a;">[RESULTADO FINAL]</b>: Se recomienda implementar el <b>CILINDRO</b>. Representa el mejor compromiso entre viabilidad constructiva, costos totales de manufactura y eficiencia volumétrica.
+                    </div>
+                    <div class="prompt" style="margin-top: 15px;"></div>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            Proyecto Final - Cálculo Integral<br>
+            Grupo 03: Ovalle, Vergara, Rico, Martínez, Severiche.<br>
+        </footer>
+    </div>
+
+    <script>
+        // Efecto de fade-in al scrollear pa que se vea premium en el cel
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('.card').forEach((card) => {
+            observer.observe(card);
+        });
+
+        function linspace(start, end, num) {
+            let arr = [];
+            let step = (end - start) / (num - 1);
+            for (let i = 0; i < num; i++) {
+                arr.push(start + (step * i));
+            }
+            return arr;
+        }
+
+        function armarLayout(proporcionZ) {
+            return {
+                margin: {l: 0, r: 0, b: 0, t: 0},
+                paper_bgcolor: 'transparent',
+                plot_bgcolor: 'transparent',
+                dragmode: 'orbit',
+                scene: {
+                    xaxis: {visible: false},
+                    yaxis: {visible: false},
+                    zaxis: {visible: false},
+                    camera: { eye: {x: 1.5, y: 1.5, z: 1.2} },
+                    aspectratio: {x: 1, y: 1, z: proporcionZ} 
+                }
+            };
+        }
+
+        // --- RENDERIZANDO LA ESFERA ---
+        const R = 10.269;
+        let u = linspace(0, 2 * Math.PI, 40); 
+        let v = linspace(0, Math.PI, 40);
+        let x = [], y = [], z = [];
+
+        for(let i=0; i<v.length; i++) {
+            let x_row = [], y_row = [], z_row = [];
+            for(let j=0; j<u.length; j++) {
+                x_row.push(R * Math.cos(u[j]) * Math.sin(v[i]));
+                y_row.push(R * Math.sin(u[j]) * Math.sin(v[i]));
+                z_row.push(R * Math.cos(v[i]));
+            }
+            x.push(x_row); y.push(y_row); z.push(z_row);
+        }
+
+        Plotly.newPlot('esfera-plot', [{
+            x: x, y: y, z: z,
+            type: 'surface', colorscale: 'Cyan', showscale: false,
+            contours: {z: {highlight: true, color: '#7dcfff'}}
+        }], armarLayout(1), {displayModeBar: false});
+
+        // --- RENDERIZANDO EL CILINDRO ---
+        const rCil = 8.1012, hCil = 22;
+        let uCil = linspace(0, 2 * Math.PI, 40), zVal = linspace(0, hCil, 20);
+        let xCil = [], yCil = [], zCil = [];
+
+        for(let i=0; i<zVal.length; i++) {
+            let xr = [], yr = [], zr = [];
+            for(let j=0; j<uCil.length; j++) {
+                xr.push(rCil * Math.cos(uCil[j]));
+                yr.push(rCil * Math.sin(uCil[j]));
+                zr.push(zVal[i]);
+            }
+            xCil.push(xr); yCil.push(yr); zCil.push(zr);
+        }
+
+       Plotly.newPlot('cilindro-plot', [{
+            x: xCil, y: yCil, z: zCil,
+            type: 'surface', colorscale: 'Cyan', showscale: false,
+            contours: {z: {highlight: true, color: '#7dcfff'}}
+        }], armarLayout(2), {displayModeBar: false});
+
+        // --- RENDERIZANDO EL PARABOLOIDE ---
+        const rPara = 11.4569, hPara = 22;
+        let uPara = linspace(0, 2 * Math.PI, 40), rGrid = linspace(0, rPara, 20);
+        let xPara = [], yPara = [], zPara = [];
+
+        for(let i=0; i<rGrid.length; i++) {
+            let xr = [], yr = [], zr = [];
+            for(let j=0; j<uPara.length; j++) {
+                xr.push(rGrid[i] * Math.cos(uPara[j]));
+                yr.push(rGrid[i] * Math.sin(uPara[j]));
+                zr.push((hPara / Math.pow(rPara, 2)) * Math.pow(rGrid[i], 2)); 
+            }
+            xPara.push(xr); yPara.push(yr); zPara.push(zr);
+        }
+
+        Plotly.newPlot('paraboloide-plot', [{
+            x: xPara, y: yPara, z: zPara,
+            type: 'surface', colorscale: 'Cyan', showscale: false,
+            contours: {z: {highlight: true, color: '#7dcfff'}}
+        }], armarLayout(2), {displayModeBar: false});
+
+        // --- RENDERIZANDO EL ELIPSOIDE ---
+        const aElip = 11, bElip = 9.9219;
+        let uElip = linspace(0, 2 * Math.PI, 40), vElip = linspace(0, Math.PI, 40);
+        let xElip = [], yElip = [], zElip = [];
+
+        for(let i=0; i<vElip.length; i++) {
+            let xr = [], yr = [], zr = [];
+            for(let j=0; j<uElip.length; j++) {
+                xr.push(bElip * Math.sin(vElip[i]) * Math.cos(uElip[j]));
+                yr.push(bElip * Math.sin(vElip[i]) * Math.sin(uElip[j]));
+                zr.push(aElip * Math.cos(vElip[i])); 
+            }
+            xElip.push(xr); yElip.push(yr); zElip.push(zr);
+        }
+
+        Plotly.newPlot('elipsoide-plot', [{
+            x: xElip, y: yElip, z: zElip,
+            type: 'surface', colorscale: 'Cyan', showscale: false,
+            contours: {z: {highlight: true, color: '#7dcfff'}}
+        }], armarLayout(1), {displayModeBar: false});
+        
+    </script>
+</body>
+</html>
